@@ -245,6 +245,7 @@ ruff format . && ruff check .
 
 ## 注意事项
 
+- **AstrBot v4.30+**：QQ 官方机器人主动消息默认按 Markdown 渲染，插件会自动关闭 Markdown 以保持纯文本通知；旧版「纯群号」推送仅支持 OneBot（AIOCQHTTP / NapCat），其他平台请使用 `/mc_push_target 本群` 的 UMO 方式
 - 插件更新后**直接重载即可**（v1.2.1 起会在导入前清理热更新残留的旧子包缓存），无需重启 AstrBot
 - 请确保机器人已加入目标 QQ 群（或目标 UMO 会话）且具备发言权限
 - 请不要把检测间隔设置得过低，建议不低于 30 秒

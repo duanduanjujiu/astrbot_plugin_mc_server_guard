@@ -5,9 +5,15 @@
    —— 走官方 ``context.send_message(umo, chain)``，适配任意平台 / 群聊 / 私聊；
 2. **旧版纯 QQ 群号**（``1092815819``）
    —— 兼容旧版：在已注册的适配器里找支持 ``send_group_msg`` 的客户端发送。
+   该路径依赖 OneBot 风格的 ``client.api.call_action``，目前实际只有
+   AIOCQHTTP（NapCat / OneBot v11）适配器可用；QQ 官方机器人等平台请使用 UMO。
 
 UMO 发送失败时，如果它的会话 ID 是纯数字且消息类型是 GroupMessage，
 会自动回退到第 2 种路径（QQ 群号），提高对 NapCat 等 OneBot 协议端的兼容性。
+
+AstrBot v4.30+ 起，QQ 官方机器人的主动消息默认按 Markdown 渲染；本插件发送的
+都是纯文本通知，因此会显式关闭 Markdown，避免 MOTD / 玩家名中的 ``*`` ``_``
+``#`` 被解析成格式符号（旧版本没有这个开关时自动跳过）。
 """
 
 import asyncio
@@ -16,8 +22,10 @@ import aiohttp
 from astrbot.api import logger
 from astrbot.api.event.filter import PlatformAdapterType
 
-# 按优先级尝试的平台适配器（旧版 QQ 群号路径）
-_PLATFORM_CANDIDATES = ("AIOCQHTTP", "QQ_OFFICIAL", "SATORI")
+# 按优先级尝试的平台适配器（旧版 QQ 群号路径）。
+# 注意使用 AstrBot 中真实存在的枚举名：QQ 官方适配器是 QQOFFICIAL（没有下划线），
+# 历史上这里误写为 QQ_OFFICIAL，导致该候选永远不会命中。
+_PLATFORM_CANDIDATES = ("AIOCQHTTP", "QQOFFICIAL", "QQOFFICIAL_WEBHOOK", "SATORI")
 
 # 群消息发送失败时的重试次数与间隔。实测 NapCat/QQ 偶发 sendMsg 超时
 # （ActionFailed retcode=1200），重试通常能成功送达。
@@ -60,15 +68,25 @@ def _looks_like_qq_group_umo(umo: str) -> bool:
     return msg_type.lower() == "groupmessage" and session.isdigit()
 
 
+def _build_message_chain(text: str):
+    """构造纯文本消息链，并尽量关闭 Markdown 渲染。"""
+    try:
+        from astrbot.api.event import MessageChain
+    except ImportError:  # 兼容较老版本：MessageChain 位于 core 下
+        from astrbot.core.message.message_event_result import MessageChain
+
+    chain = MessageChain().message(text)
+    # AstrBot v4.30+：QQ 官方机器人主动消息默认 Markdown；显式关闭以保留纯文本。
+    disable_markdown = getattr(chain, "use_markdown", None)
+    if callable(disable_markdown):
+        disable_markdown(False)
+    return chain
+
+
 async def _send_by_umo(context, umo: str, text: str) -> bool:
     """通过 AstrBot 官方 context.send_message 向 UMO 发送纯文本。"""
     try:
-        try:
-            from astrbot.api.event import MessageChain
-        except ImportError:  # 兼容较老版本：MessageChain 位于 core 下
-            from astrbot.core.message.message_event_result import MessageChain
-
-        chain = MessageChain().message(text)
+        chain = _build_message_chain(text)
         logger.info(f"通过 UMO 发送消息到 {umo}，消息长度: {len(text)}")
         ok = await context.send_message(umo, chain)
         if ok:
@@ -83,15 +101,35 @@ async def _send_by_umo(context, umo: str, text: str) -> bool:
         return False
 
 
+def _supports_group_send(platform) -> bool:
+    """适配器是否真的能用 OneBot 风格的 ``client.api.call_action`` 发群消息。
+
+    AstrBot 各平台适配器都可能有 ``get_client()``，但只有 OneBot 协议端
+    （AIOCQHTTP 等）的客户端提供 ``api.call_action``；不能只看有没有 get_client。
+    """
+    get_client = getattr(platform, "get_client", None)
+    if not callable(get_client):
+        return False
+    try:
+        client = get_client()
+    except Exception:
+        return False
+    api = getattr(client, "api", None)
+    return api is not None and callable(getattr(api, "call_action", None))
+
+
 async def _resolve_platform(context):
-    """在已注册的适配器里找一个支持 send_group_msg 的。"""
+    """在已注册的适配器里找一个支持 ``send_group_msg`` 的客户端。"""
     for adapter_name in _PLATFORM_CANDIDATES:
         adapter_type = getattr(PlatformAdapterType, adapter_name, None)
         if adapter_type is None:
             continue
         candidate = context.get_platform(adapter_type)
-        if candidate and hasattr(candidate, "get_client"):
+        if candidate is None:
+            continue
+        if _supports_group_send(candidate):
             return candidate, adapter_name
+        logger.debug(f"平台适配器 {adapter_name} 不支持 send_group_msg，跳过")
     return None, None
 
 

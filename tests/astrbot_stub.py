@@ -48,9 +48,16 @@ def _install_astrbot_stub() -> None:
         """消息事件 stub。"""
 
     class MessageChain:
-        """消息链 stub。"""
+        """消息链 stub（与 AstrBot 4.x 的常用接口保持一致）。"""
+
+        def __init__(self) -> None:
+            self.use_markdown_ = None
 
         def message(self, text: str) -> "MessageChain":
+            return self
+
+        def use_markdown(self, use: bool = True) -> "MessageChain":
+            self.use_markdown_ = use
             return self
 
     event.AstrMessageEvent = AstrMessageEvent
@@ -64,7 +71,8 @@ def _install_astrbot_stub() -> None:
 
     class PlatformAdapterType:
         AIOCQHTTP = "aiocqhttp"
-        QQ_OFFICIAL = "qq_official"
+        QQOFFICIAL = "qq_official"
+        QQOFFICIAL_WEBHOOK = "qq_official_webhook"
         SATORI = "satori"
 
     def _decorator(*args, **kwargs):

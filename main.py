@@ -1,4 +1,14 @@
-"""AstrBot Minecraft 多服务器监控插件（AI 修改版 v1.2.1）。
+"""AstrBot Minecraft 多服务器监控插件（AI 修改版 v1.2.2）。
+
+v1.2.2（适配 AstrBot v4.30）：
+- QQ 官方机器人主动消息在 v4.30+ 默认按 Markdown 渲染；本插件通知均为纯文本，
+  现显式调用 ``MessageChain.use_markdown(False)``（旧版本没有该接口时自动跳过），
+  避免 MOTD / 玩家名中的 ``*`` ``_`` ``#`` 被当成格式符号。
+- 修正旧版"纯群号"发送路径的平台候选名：QQ 官方适配器枚举是 ``QQOFFICIAL``
+  （历史上误写为 ``QQ_OFFICIAL``，永远不会命中）；并新增
+  ``_supports_group_send`` 检查，只有真正提供 ``client.api.call_action`` 的
+  OneBot 协议端才会被选中，避免误用不支持 ``send_group_msg`` 的适配器。
+- AstrBot v4.30 起要求 Python >= 3.12；本插件代码与测试在 3.12 下验证通过。
 
 v1.2.1（修复插件热更新后无法加载）：
 - AstrBot 重载插件时只会移除 ``data.plugins.<plugin>`` 模块，但本插件通过

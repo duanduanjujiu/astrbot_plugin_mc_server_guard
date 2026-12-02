@@ -4,6 +4,32 @@
 
 ---
 
+## [1.2.2] - 2026-12
+
+### 🔧 适配 AstrBot v4.30
+
+升级到 AstrBot v4.30.2 后的兼容性检查与修正（本插件在 v4.30.2 上加载、监控正常，
+以下为顺带发现的真实问题）：
+
+- **QQ 官方主动消息 Markdown**：v4.30 起 QQ 官方机器人的主动消息默认按 Markdown
+  渲染，旧配置项 `use_markdown` 被移除。本插件通知均为纯文本，现通过
+  `MessageChain.use_markdown(False)` 显式关闭 Markdown（旧版本无该接口时自动跳过），
+  避免 MOTD / 玩家名中的 `*`、`_`、`#` 被误解析成格式符号。
+- **修正平台候选枚举名**：`PlatformAdapterType` 中 QQ 官方适配器是 `QQOFFICIAL`
+  （无下划线），原代码写成 `QQ_OFFICIAL`，该候选永远不会命中；同时新增
+  `_supports_group_send()`，只有真正提供 `client.api.call_action` 的 OneBot
+  协议端（AIOCQHTTP）才会被用于旧版"纯群号"发送，避免误选不支持的适配器。
+- **Python 3.12**：v4.30 起 AstrBot 强制 Python >= 3.12；本插件代码与测试已在
+  Python 3.12.16 + AstrBot 4.30.2 环境验证通过（`requires-python >= 3.10` 保持不变，
+  以兼容旧版 AstrBot）。
+- 新增 `tests/test_services.py`（消息链 Markdown 关闭、群消息客户端能力检测、
+  平台候选枚举名有效性），测试总数 63。
+
+> v4.30 未发现影响本插件加载或运行的破坏性 API 变更；`Context.get_platform`
+> 自 v4.0 起标记 deprecated 但仍可用，暂保持现状以避免引入不稳定的内部接口。
+
+---
+
 ## [1.2.1] - 2026-10
 
 ### 🐛 修复：插件热更新后无法加载
